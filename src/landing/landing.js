@@ -36,14 +36,15 @@ for (const tp of TEMPLATES) {
   $('#kitLink').href = c.pack || '#';
 
   const target = postId(c.post);
-  const steps = [1, ...(target ? [2] : []), ...(c.handle ? [3] : [])];
+  const followUrl = c.handle ? `https://x.com/intent/follow?screen_name=${encodeURIComponent(c.handle)}` : '';
+  const steps = [1, ...(target ? [2] : []), ...(c.handle && !st.followed ? [3] : [])];
   if (!target) $('[data-tile="2"]').remove();
-  if (!c.handle) $('[data-tile="3"]').remove();
+  if (!steps.includes(3)) $('[data-tile="3"]').remove();
   $('#stepCount').textContent = ['one', 'two', 'three'][steps.length - 1] + (steps.length > 1 ? ' quick steps' : ' quick step');
   document.querySelectorAll('.tile:not(.lockt)').forEach((t, i) => (t.querySelector('.num').textContent = i + 1));
   if (target) $('#postLink').href = c.post;
-  if (c.handle) {
-    $('#followLink').href = `https://x.com/intent/follow?screen_name=${encodeURIComponent(c.handle)}`;
+  if (steps.includes(3)) {
+    $('#followLink').href = followUrl;
     $('#followLink').textContent = `Follow @${c.handle}`;
   }
 
@@ -52,7 +53,7 @@ for (const tp of TEMPLATES) {
   if (c.deadline && open && !isUnlocked()) {
     const end = Date.parse(c.deadline);
     $('#deadline').hidden = false;
-    $('#dlText').textContent = `Free until ${new Date(end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    $('#dlText').textContent = `Free until ${new Date(end).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
     const tick = () => {
       const s = Math.max(0, Math.floor((end - Date.now()) / 1000)), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
       $('#dlClock').textContent = d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m ${s % 60}s`;
@@ -109,10 +110,33 @@ for (const tp of TEMPLATES) {
     };
     $('#postIn').onkeydown = (e) => e.key === 'Enter' && $('#go2').click();
   }
-  if (c.handle) {
+  if (steps.includes(3)) {
     $('#followLink').onclick = () => { st.followed = 1; keep(); };
     $('#go3').onclick = () => next(3);
     $('#skip3').onclick = () => next(3);
+  }
+
+  // Follow popup on entry, until the visitor taps Follow; "Not now" hides it for this visit.
+  if (c.handle && !st.followed && !sessionStorage.getItem('os_fol_later')) {
+    const fol = $('#fol');
+    $('#folHandle').textContent = '@' + c.handle;
+    $('#folGo').href = followUrl;
+    const close = () => { fol.classList.remove('in'); setTimeout(() => (fol.hidden = true), 250); };
+    const later = () => { try { sessionStorage.setItem('os_fol_later', '1'); } catch {} close(); };
+    $('#folGo').onclick = () => {
+      st.followed = 1; keep(); close();
+      const tile = $('[data-tile="3"]');
+      if (tile && !isUnlocked()) {
+        const at = steps.indexOf(3); steps.splice(at, 1); tile.remove();
+        $('#stepCount').textContent = ['one quick step', 'two quick steps', 'three quick steps'][steps.length - 1];
+        document.querySelectorAll('.tile:not(.lockt)').forEach((t, i) => (t.querySelector('.num').textContent = i + 1));
+        if (st.step === 3 || !steps.includes(st.step)) { if (st.step === 3 && at >= steps.length) finish(); else show(steps.includes(st.step) ? st.step : steps[0]); }
+      }
+    };
+    $('#folSkip').onclick = later; $('#folX').onclick = later;
+    fol.onclick = (e) => e.target === fol && later();
+    addEventListener('keydown', (e) => e.key === 'Escape' && !fol.hidden && later());
+    setTimeout(() => { fol.hidden = false; requestAnimationFrame(() => fol.classList.add('in')); }, 700);
   }
 
   paintKit();

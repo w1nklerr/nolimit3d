@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio · Orbit Studio</title>
+<meta name="description" content="A 3D video studio in your browser. Describe a scene, Claude writes it, export an MP4.">
+<link rel="icon" href="/favicon.svg">
+</head>
+<body class="studio">
+<header class="bar">
+  <a class="brand" href="/"><span class="dot"></span><b data-brand>Orbit Studio</b></a>
+  <div class="bar-mid">
+    <label class="sel">Template
+      <select id="tpl"></select>
+    </label>
+    <label class="sel">Frame
+      <select id="aspect"><option>16:9</option><option>1:1</option><option>4:5</option><option>9:16</option></select>
+    </label>
+    <label class="sel">Length
+      <input id="dur" type="number" min="0.5" max="60" step="0.5"> s
+    </label>
+  </div>
+  <div class="bar-end">
+    <span id="hdBadge" class="badge">HD locked</span>
+    <button id="exportBtn" class="btn pink">Export MP4</button>
+  </div>
+</header>
+
+<main class="work">
+  <section class="stage">
+    <div id="view" class="view">
+      <canvas id="cv"></canvas>
+      <div class="view-tools">
+        <button id="camShot" class="seg on" title="See the shot as it will be exported">Shot camera</button>
+        <button id="camFree" class="seg" title="Look around freely, drag objects">Free look</button>
+        <span class="sep"></span>
+        <button data-gizmo="translate" class="seg on" title="Move (W)">Move</button>
+        <button data-gizmo="rotate" class="seg" title="Rotate (E)">Rotate</button>
+        <button data-gizmo="scale" class="seg" title="Scale (R)">Scale</button>
+      </div>
+      <button id="camKey" class="view-key" hidden>Set camera key here</button>
+      <div id="toast" class="toast" hidden></div>
+    </div>
+    <div class="timeline">
+      <button id="play" class="play" title="Play (Space)" aria-label="Play">▶</button>
+      <span id="time" class="time">0.00 / 6.00 s</span>
+      <div class="track" id="track">
+        <div id="marks" class="marks"></div>
+        <input id="scrub" type="range" min="0" max="1" step="0.001" value="0">
+      </div>
+      <label class="mute"><input id="sound" type="checkbox" checked> Sound</label>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <nav class="tabs">
+      <button data-tab="claude" class="on">Claude</button>
+      <button data-tab="object">Objects</button>
+      <button data-tab="json">Scene JSON</button>
+      <button data-tab="files">Files</button>
+    </nav>
+
+    <div class="tab" id="tab-claude">
+      <h3>Describe your video</h3>
+      <textarea id="idea" rows="5" placeholder="A matte black sneaker spins on a podium, pink rim light, the camera pushes in and the words DROP 01 slam down on the beat"></textarea>
+      <label class="check"><input type="checkbox" id="editMode"> Change the current scene instead of starting fresh</label>
+      <ol class="steps">
+        <li><button id="copyPrompt" class="btn pink wide">1 · Copy prompt for Claude</button></li>
+        <li><a class="btn wide ghost" href="https://claude.ai/new" target="_blank" rel="noopener">2 · Paste it in claude.ai ↗</a></li>
+        <li>
+          <textarea id="reply" rows="5" placeholder="3 · Paste Claude's whole reply here"></textarea>
+          <button id="build" class="btn wide">Build the scene</button>
+        </li>
+      </ol>
+      <div id="msg" class="msg" hidden></div>
+      <p class="fine">Works on any Claude plan, best results on Claude Opus 5.6. Nothing is sent from this page: you copy and paste.</p>
+    </div>
+
+    <div class="tab" id="tab-object" hidden>
+      <div class="row">
+        <h3>Objects</h3>
+        <select id="addObj" class="add">
+          <option value="">+ Add</option>
+          <option value="text">Text</option><option value="box">Box</option><option value="sphere">Sphere</option>
+          <option value="torus">Torus</option><option value="knot">Knot</option><option value="cylinder">Cylinder</option>
+          <option value="coin">Coin</option><option value="phone">Phone</option><option value="card">Card</option>
+          <option value="particles">Particles</option>
+        </select>
+      </div>
+      <ul id="objList" class="objlist"></ul>
+      <div id="inspector" class="inspector" hidden></div>
+    </div>
+
+    <div class="tab" id="tab-json" hidden>
+      <textarea id="json" class="code" spellcheck="false"></textarea>
+      <div class="row"><button id="applyJson" class="btn">Apply JSON</button><button id="copyJson" class="btn ghost">Copy</button></div>
+      <div id="jsonMsg" class="msg" hidden></div>
+    </div>
+
+    <div class="tab" id="tab-files" hidden>
+      <h3>Your files</h3>
+      <p class="fine">Images (PNG, JPG, WebP) for phone screens, cards and image planes, and GLB or GLTF models from Blender, Sketchfab or any 3D generator. They stay in this tab and are never uploaded.</p>
+      <label class="drop" id="drop"><input id="fileIn" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.glb,.gltf,image/*"><span>Drop files or click to choose</span></label>
+      <ul id="fileList" class="files"></ul>
+    </div>
+  </aside>
+</main>
+
+<dialog id="exportDlg" class="dlg">
+  <form method="dialog" class="dlg-in">
+    <h3>Export MP4</h3>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="q" value="free" checked><span><b>720p · 30 fps</b><small>Free for everyone</small></span></label>
+      <label class="opt" id="hdOpt"><input type="radio" name="q" value="hd"><span><b>1080p · 60 fps</b><small id="hdNote">Unlock on the home page, it takes a minute</small></span></label>
+    </div>
+    <div id="prog" class="prog" hidden><i></i><span>0%</span></div>
+    <video id="outVid" class="outvid" controls hidden></video>
+    <div class="row end">
+      <a id="unlockLink" class="btn ghost" href="/#unlock" hidden>Unlock HD</a>
+      <button value="cancel" class="btn ghost" id="closeDlg">Close</button>
+      <a id="dl" class="btn" download hidden>Download</a>
+      <button id="go" class="btn pink" type="button">Render</button>
+    </div>
+    <p class="fine">Rendered on your computer, frame by frame. Keep this tab open while it renders.</p>
+  </form>
+</dialog>
+<script type="module" src="/src/studio/studio.js"></script>
+</body>
+</html>

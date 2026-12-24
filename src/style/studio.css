@@ -119,3 +119,5 @@ textarea:focus, input:focus, select:focus { outline: none; border-color: var(--p
   .bar-mid { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; }
   .bar-end { margin-left: auto; }
 }
+
+[hidden] { display: none !important; }

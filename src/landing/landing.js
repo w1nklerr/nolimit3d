@@ -177,9 +177,17 @@ function paintPrompts() {
   const [{ Engine }, { normalize }] = await Promise.all([import('../engine/engine.js'), import('../engine/schema.js')]);
   const eng = new Engine(cv, { width: 1280, height: 720, pixelRatio: Math.min(1.5, devicePixelRatio || 1) });
   let cur = 0, t0 = performance.now(), visible = true, scene, loading = false;
+  // Keep the scene's own frame clear of the headline, the prompt bar and the template tabs.
   const size = () => {
     const r = stage.getBoundingClientRect(), wide = r.width > 900;
-    eng.shift = wide ? [0.24, 0] : [0, 0.22];
+    const txt = $('.stage-sub').getBoundingClientRect(), form = $('#ask').getBoundingClientRect(), tabs = $('#heroTabs').getBoundingClientRect();
+    if (wide) {
+      const x = (Math.max(form.right, txt.right) - r.left + 28) / r.width;
+      eng.frame = [x, 0.05, 0.98 - x, (tabs.top - r.top - 12) / r.height - 0.05];
+    } else {
+      const y = (txt.bottom - r.top + 10) / r.height;
+      eng.frame = [0.03, y, 0.94, (tabs.top - r.top - 8) / r.height - y];
+    }
     eng.setSize(Math.max(64, Math.round(r.width)), Math.max(64, Math.round(r.height)));
   };
   new ResizeObserver(size).observe(stage);

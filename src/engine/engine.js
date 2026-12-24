@@ -1,6 +1,8 @@
 // Three.js renderer for a normalized scene. render(t) is a pure function of time,
 // so the live preview and the frame-by-frame MP4 export draw exactly the same frames.
 import * as THREE from 'three';
+import { ASPECTS } from './schema.js';
+const ASPECT_RATIO = (a) => { const r = ASPECTS[a]; return r ? r[0] / r[1] : 16 / 9; };
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
@@ -190,11 +192,18 @@ export class Engine {
     this.width = w; this.height = h;
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
-    this.camera.aspect = w / h;
-    // Optional framing shift (fractions of the view), used to move the subject away from overlaid text.
-    const [sx, sy] = this.shift || [0, 0];
-    if (sx || sy) this.camera.setViewOffset(w, h, -w * sx, -h * sy, w, h); else this.camera.clearViewOffset();
+    // Optional frame: [x, y, w, h] as fractions of the canvas. The scene's own frame (its aspect) is fitted
+    // into that box and the view extends around it, used to keep the subject clear of overlaid text.
+    const f = this.frame, A = this.data ? ASPECT_RATIO(this.data.aspect) : w / h;
+    if (f) {
+      let fw = w * f[2], fh = fw / A;
+      if (fh > h * f[3]) { fh = h * f[3]; fw = fh * A; }
+      const fx = w * (f[0] + f[2] / 2) - fw / 2, fy = h * (f[1] + f[3] / 2) - fh / 2;
+      this.camera.aspect = fw / fh;
+      this.camera.setViewOffset(fw, fh, -fx, -fy, w, h);
+    } else { this.camera.aspect = w / h; this.camera.clearViewOffset(); }
     this.camera.updateProjectionMatrix();
+    if (this.data) this.fitText();
   }
 
   resolve(src) {
@@ -228,6 +237,7 @@ export class Engine {
     this.buildFloor(scene.floor, scene.background);
     const jobs = scene.objects.map((o) => this.buildObject(o));
     await Promise.all(jobs);
+    this.setSize(this.width, this.height);
     this.render(0);
   }
 
@@ -504,6 +514,53 @@ export class Engine {
   }
 
   // Poses everything for time t without drawing.
+  // Text that would run off the frame at any moment is scaled down once for the whole clip,
+  // so the preview and the export match and a headline never changes size mid-shot.
+  fitText() {
+    const texts = [...this.items.values()].filter((it) => it.letters && it.letters.length);
+    if (!texts.length || !this.data) return;
+    const cam = this.camera, v = new THREE.Vector3(), o = new THREE.Vector3(), L = 0.92;
+    for (const it of texts) {
+      it.fit = 1;
+      if (!it.box) {
+        const keep = [it.root.position.clone(), it.root.rotation.clone(), it.root.scale.clone()];
+        it.root.position.set(0, 0, 0); it.root.rotation.set(0, 0, 0); it.root.scale.setScalar(1);
+        it.motion.position.set(0, 0, 0); it.motion.rotation.set(0, 0, 0);
+        for (const { g } of it.letters) { g.position.copy(g.userData.base); g.rotation.set(0, 0, 0); g.scale.setScalar(1); }
+        this.root.updateMatrixWorld(true);
+        it.box = new THREE.Box3().setFromObject(it.motion);
+        it.root.position.copy(keep[0]); it.root.rotation.copy(keep[1]); it.root.scale.copy(keep[2]);
+      }
+    }
+    const N = 48, dur = this.data.duration;
+    const fits = new Map(texts.map((it) => [it, 1]));
+    for (let i = 0; i <= N; i++) {
+      const t = (i / N) * dur;
+      this.pose(t);
+      this.scene.updateMatrixWorld(true); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+      for (const it of texts) {
+        if (sample(it.o.keys, 'opacity', t, 1) < 0.05) continue;
+        const b = it.box, m = it.root.matrixWorld;
+        o.setFromMatrixPosition(m).project(cam);
+        if (o.z > 1 || Math.abs(o.x) > L || Math.abs(o.y) > L) continue;
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, behind = false;
+        for (let k = 0; k < 8; k++) {
+          v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(m).project(cam);
+          if (v.z > 1) { behind = true; break; }
+          x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+        }
+        if (behind) continue;
+        let f = fits.get(it);
+        if (x1 > L) f = Math.min(f, (L - o.x) / (x1 - o.x));
+        if (x0 < -L) f = Math.min(f, (-L - o.x) / (x0 - o.x));
+        if (y1 > L) f = Math.min(f, (L - o.y) / (y1 - o.y));
+        if (y0 < -L) f = Math.min(f, (-L - o.y) / (y0 - o.y));
+        fits.set(it, f);
+      }
+    }
+    for (const it of texts) it.fit = Math.max(0.35, Math.min(1, fits.get(it) * 0.98));
+  }
+
   pose(t) {
     const s = this.data; if (!s) return;
     const C = s.camera;
@@ -524,6 +581,7 @@ export class Engine {
         root.position.set(P[0], P[1], P[2]);
         root.rotation.set(R[0] * D2R, R[1] * D2R, R[2] * D2R);
         if (typeof S === 'number') root.scale.setScalar(Math.max(S, 1e-4)); else root.scale.set(Math.max(S[0], 1e-4), Math.max(S[1], 1e-4), Math.max(S[2], 1e-4));
+        if (item.fit && item.fit < 1) root.scale.multiplyScalar(item.fit);
       }
       motion.rotation.set(0, 0, 0);
       if (o.spin) motion.rotation[o.spinAxis] = o.spin * t * Math.PI * 2;

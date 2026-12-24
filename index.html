@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>nolimit3D · a 3D video studio in your browser</title>
-<meta name="description" content="Describe a 3D scene, Claude writes it, export an MP4 with sound. No Blender, no install, nothing uploaded.">
-<meta property="og:title" content="nolimit3D · a 3D video studio in your browser">
-<meta property="og:description" content="Describe a 3D scene, Claude writes it, export an MP4 with sound. No Blender, no install.">
+<title>nolimit3D · 3D videos from one prompt</title>
+<meta name="description" content="Describe a 3D video, Claude builds the scene, export an MP4 with sound. No Blender, no install, nothing uploaded.">
+<meta property="og:title" content="nolimit3D · 3D videos from one prompt">
+<meta property="og:description" content="Describe a 3D video, Claude builds the scene, export an MP4 with sound. No Blender, no install.">
 <meta property="og:image" content="/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffffff">
@@ -15,122 +15,123 @@
 <body class="land">
 <header class="nav">
   <a class="brand" href="/"><span class="dot"></span><b data-brand>nolimit3D</b></a>
-  <nav class="links"><a href="#demo">Demo</a><a href="#how">How it works</a><a href="#kit">The kit</a><a href="#faq">FAQ</a></nav>
+  <nav class="links"><a href="#unlock">Unlock</a><a href="#templates">Templates</a><a href="#kit">The kit</a><a href="#faq">FAQ</a></nav>
   <a class="btn dark" href="/studio/">Open the studio</a>
 </header>
 
 <main>
-  <section class="hero">
-    <div class="hero-l">
-      <span class="pill"><i></i>Free · runs in your browser</span>
-      <h1>3D studio<br><span>in one tab</span></h1>
-      <p class="lede">Describe a scene in plain words, Claude writes it, you tweak it on a timeline and export an MP4 with sound. No Blender, no install, nothing uploaded.</p>
-      <div class="chips"><span>Claude Opus 5.6</span><span>Any Claude plan</span><span>1080p · 60 fps</span><span>Three.js</span></div>
-      <div class="cta"><a class="btn dark lg" href="/studio/">Open the studio</a><a class="btn lg" href="#unlock">Unlock the kit</a></div>
+  <section class="stage" id="top">
+    <canvas id="heroCv"></canvas>
+    <div class="stage-shade"></div>
+    <div class="stage-in">
+      <span class="pill dark"><i></i>Free · runs in your browser</span>
+      <h1>3D videos<br><span>from one prompt</span></h1>
+      <form class="ask" id="ask">
+        <input id="askIn" maxlength="600" autocomplete="off" placeholder="A chrome sneaker spins on a pink podium, the words DROP 01 slam down">
+        <button class="btn pink lg" type="submit">Make it</button>
+      </form>
+      <p class="stage-sub">Claude writes the scene, you tweak it on a timeline and export an MP4 with sound. No Blender, no install, nothing uploaded.</p>
     </div>
+    <div class="stage-tabs" id="heroTabs"></div>
+  </section>
 
-    <div class="hero-r" id="unlock">
-      <div class="deadline" id="deadline" hidden><span class="live"></span><span id="dlText">Free kit open until</span><b id="dlClock"></b></div>
-      <div class="wiz" id="wiz">
-        <div class="wiz-top"><div class="bars"><i></i><i></i><i></i></div><div class="wiz-meta"><span id="stepNo">Step 1 of 3</span><span id="doneNo">0 of 3 done</span></div></div>
-
-        <div class="step" data-step="1">
-          <h3>What will you make?</h3>
-          <div class="picks" id="picks">
-            <button data-pick="product" class="on"><b>Product promo</b><small>phones, packs, apps</small></button>
-            <button data-pick="logo"><b>Logo reveal</b><small>stings and intros</small></button>
-            <button data-pick="title"><b>3D titles</b><small>hype headlines</small></button>
-            <button data-pick="social"><b>Social clips</b><small>loops and drops</small></button>
-          </div>
-          <div class="locked-box"><small>YOUR KIT</small><div class="redact"><i></i><i></i><i></i></div><span id="pickLine">Studio kit · HD export · 12 scene prompts</span><svg class="lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3m-11 0h12v9H6z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></div>
-          <button class="btn dark wide lg" id="go1">Unlock everything</button>
-          <p class="fine c">HD export, the Claude Code studio kit and 12 pro prompts</p>
-        </div>
-
-        <div class="step" data-step="2" hidden>
-          <h3>Paste the post link</h3>
-          <p>Open <a id="postLink" class="u" target="_blank" rel="noopener">the post</a>, tap Share, then Copy link and paste it here</p>
-          <input id="postIn" placeholder="x.com/…/status/…" autocomplete="off">
-          <p id="postErr" class="err" hidden></p>
-          <button class="btn dark wide lg" id="go2">Continue</button>
-        </div>
-
-        <div class="step" data-step="3" hidden>
-          <h3>Follow for the next drops</h3>
-          <p>New scene packs and templates go out on X first.</p>
-          <a id="followLink" class="btn wide lg x" target="_blank" rel="noopener">Follow</a>
-          <div class="row2"><button class="btn wide" id="go3">I followed, continue</button><button class="btn ghost wide" id="skip3">Skip</button></div>
-        </div>
-
-        <div class="step" data-step="4" hidden>
-          <h3>Everything is open</h3>
-          <ul class="got">
-            <li><b>HD export</b><span>1080p · 60 fps in the studio</span><a class="btn sm dark" href="/studio/">Open</a></li>
-            <li><b>Studio kit for Claude Code</b><span>reference analysis, 3D, sound, QA</span><a class="btn sm dark" id="kitLink" download>Download</a></li>
-            <li><b>12 pro prompts</b><span>ready to paste in the studio</span><a class="btn sm dark" href="#prompts">See them</a></li>
-          </ul>
-          <p class="fine c">Saved on this device</p>
-        </div>
-
-        <div class="step" data-step="closed" hidden>
-          <h3>The free kit is closed</h3>
-          <p>The studio and 720p export stay free for everyone. Follow for the next kit drop.</p>
-          <a class="btn dark wide lg" href="/studio/">Open the studio</a>
-        </div>
+  <section class="unlock" id="unlock">
+    <div class="unlock-head">
+      <div>
+        <h2>Unlock the kit</h2>
+        <p>HD export, the Claude Code studio kit and 12 pro prompts, in <span id="stepCount">three quick steps</span></p>
       </div>
+      <div class="deadline" id="deadline" hidden><span class="live"></span><span id="dlText"></span><b id="dlClock"></b></div>
     </div>
+
+    <div class="track" id="track">
+      <article class="tile" data-tile="1">
+        <header><span class="num">1</span><h3>What will you make?</h3></header>
+        <div class="picks" id="picks">
+          <button data-pick="product" class="on">Product promo</button>
+          <button data-pick="logo">Logo reveal</button>
+          <button data-pick="title">3D titles</button>
+          <button data-pick="social">Social clips</button>
+        </div>
+        <button class="btn dark wide" id="go1">Next</button>
+      </article>
+
+      <article class="tile" data-tile="2">
+        <header><span class="num">2</span><h3>Paste the post link</h3></header>
+        <p>Open <a id="postLink" class="u" target="_blank" rel="noopener">the post</a>, tap Share, then Copy link</p>
+        <input id="postIn" placeholder="x.com/…/status/…" autocomplete="off">
+        <p id="postErr" class="err" hidden></p>
+        <button class="btn dark wide" id="go2">Continue</button>
+      </article>
+
+      <article class="tile" data-tile="3">
+        <header><span class="num">3</span><h3 id="followTitle">Follow for new drops</h3></header>
+        <p>New scene packs and templates go out on X first</p>
+        <a id="followLink" class="btn wide x" target="_blank" rel="noopener">Follow</a>
+        <div class="row2"><button class="btn dark wide" id="go3">I followed</button><button class="btn ghost" id="skip3">Skip</button></div>
+      </article>
+
+      <article class="tile lockt" data-tile="4">
+        <div class="lockface">
+          <svg class="padlock" viewBox="0 0 48 48"><path class="shackle" d="M15 22v-6a9 9 0 0 1 18 0v6" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><rect x="10" y="22" width="28" height="20" rx="5" fill="currentColor"/></svg>
+          <h3 id="lockTitle">Kit locked</h3>
+          <p id="lockSub">Finish the steps to open it</p>
+        </div>
+        <div class="got" id="got" hidden>
+          <a class="btn dark wide" href="/studio/">Open the studio in HD</a>
+          <a class="btn wide" id="kitLink" download>Download the kit</a>
+          <a class="btn ghost wide" href="#prompts">See the 12 prompts</a>
+        </div>
+      </article>
+    </div>
+    <div class="closed" id="closed" hidden>The free kit is closed. The studio and 720p export stay free for everyone.</div>
   </section>
 
-  <section class="demo" id="demo">
-    <header class="sec"><h2>Made in the studio</h2><p>Live, rendered right here by the same engine</p></header>
-    <div class="demo-card">
-      <canvas id="demoCv"></canvas>
-      <div class="demo-tabs" id="demoTabs"></div>
-      <a class="btn demo-open" id="demoOpen" href="/studio/">Open this scene in the studio</a>
-    </div>
-  </section>
-
-  <section class="how" id="how">
-    <header class="sec"><h2>Three steps, one tab</h2><p>From an idea to an MP4 in minutes</p></header>
-    <div class="cards3">
-      <article><span class="n">01</span><h3>Describe it</h3><p>Write what you see: the object, the light, the move, the words. The studio turns it into a prompt.</p></article>
-      <article><span class="n">02</span><h3>Claude writes the scene</h3><p>Paste the prompt in claude.ai, paste the reply back. Objects, camera, timing and sound appear on the timeline.</p></article>
-      <article><span class="n">03</span><h3>Tweak and export</h3><p>Drag objects, set keys, swap colours, drop in your images or GLB models, then render the MP4 on your own computer.</p></article>
-    </div>
+  <section class="tpl" id="templates">
+    <header class="sec"><h2>Start from a template</h2><p>Click one to open it in the studio</p></header>
+    <div class="ribbon" id="ribbon"></div>
   </section>
 
   <section class="kit" id="kit">
-    <header class="sec"><h2>The kit</h2><p>Unlocks with the three steps above</p></header>
-    <div class="kit-grid">
-      <a class="kc big k1" href="#unlock"><span class="tag">Studio</span><div><h3>1080p · 60 fps export</h3><p>Full HD, smooth motion, AAC sound, ready for X, Instagram and YouTube</p></div><span class="lockb" data-lockb>Locked</span></a>
-      <a class="kc big k2" href="#unlock"><span class="tag">Claude Code</span><div><h3>Studio kit</h3><p>The private pipeline: Claude studies any reference video frame by frame and rebuilds it as your own scene, with 3D, sound design and a QA check before every final</p></div><span class="lockb" data-lockb>Locked</span></a>
-      <a class="kc k3" href="#prompts"><span class="tag">Prompts</span><div><h3>12 pro scene prompts</h3><p>Launches, stings, titles and loops</p></div><span class="lockb" data-lockb>Locked</span></a>
-      <a class="kc k4" href="/studio/"><span class="tag">Free</span><div><h3>The studio</h3><p>Templates, timeline, 720p export</p></div><span class="lockb open">Open</span></a>
-      <a class="kc k5" href="/studio/"><span class="tag">Free</span><div><h3>Your own files</h3><p>Images and GLB models stay on your device</p></div><span class="lockb open">Open</span></a>
+    <div class="box" id="kitBox">
+      <div class="box-l">
+        <span class="tag" id="kitState">Locked</span>
+        <h2>The kit</h2>
+        <p>Everything the three steps open, saved on this device</p>
+        <a class="btn pink lg" id="kitCta" href="#unlock">Unlock it</a>
+      </div>
+      <ol class="box-r">
+        <li><b>1080p · 60 fps export</b><span>Full HD, smooth motion and AAC sound, ready for X, Instagram and YouTube</span></li>
+        <li><b>Studio kit for Claude Code</b><span>The private pipeline: Claude studies any reference video frame by frame and rebuilds it as your own scene, with 3D, sound design and a QA check before every final</span></li>
+        <li><b>12 pro scene prompts</b><span>Launches, logo stings, titles and loops, ready to paste</span></li>
+      </ol>
     </div>
   </section>
 
   <section class="prompts" id="prompts">
-    <header class="sec"><h2>12 pro prompts</h2><p>Paste one in the studio's Claude box, fill in the brackets</p></header>
+    <header class="sec"><h2>12 pro prompts</h2><p>Paste one in the studio's Claude box and fill in the brackets</p></header>
     <div class="plist" id="plist"></div>
   </section>
 
-  <section class="vs">
-    <header class="sec"><h2>Where it fits</h2><p>Straight about what it is</p></header>
-    <div class="vs-grid">
-      <div><h3>Use the studio for</h3><ul><li>Product and app promos</li><li>Logo stings and channel intros</li><li>3D titles and hype headlines</li><li>Short social clips with sound</li></ul></div>
-      <div class="muted"><h3>Keep Blender for</h3><ul><li>Modelling and sculpting</li><li>Rigging and character animation</li><li>Physics and fluid simulation</li><li>Film-grade path-traced renders</li></ul></div>
-    </div>
+  <section class="how">
+    <header class="sec"><h2>How it works</h2></header>
+    <ol class="flow">
+      <li><b>Describe it</b><span>The object, the light, the move and the words</span></li>
+      <li><b>Paste into Claude</b><span>The studio writes the prompt, Claude writes the scene</span></li>
+      <li><b>Tweak it</b><span>Drag objects, set keys, drop in your images and GLB models</span></li>
+      <li><b>Export</b><span>The MP4 renders on your own computer, with sound</span></li>
+    </ol>
   </section>
 
   <section class="faq" id="faq">
-    <div class="faq-grid">
-      <article><h3>Is it really free?</h3><p>Yes. The studio and 720p export are free for everyone. The three steps open HD export, the Claude Code kit and the prompts.</p></article>
-      <article><h3>Do I need Claude Pro?</h3><p>No. The prompt works on any Claude plan, best results come from Claude Opus 5.6. You copy and paste, so the studio never touches your account.</p></article>
-      <article><h3>Does anything leave my computer?</h3><p>No. Scenes, images and models stay in your browser, and the MP4 is rendered on your own machine.</p></article>
-      <article><h3>Can I use my own 3D models?</h3><p>Yes. Drop in GLB or GLTF files from Blender, Sketchfab or any 3D generator, and images for phone screens and cards.</p></article>
-      <article><h3>Can I use the videos commercially?</h3><p>Yes, what you make is yours. Fonts are open source and every sound is synthesized in the studio, so nothing is licensed from anyone.</p></article>
-      <article><h3>Which browsers work?</h3><p>Chrome, Edge and Safari on a laptop or desktop. Export uses the browser's built-in video encoder.</p></article>
+    <header class="sec"><h2>Questions</h2></header>
+    <div class="acc">
+      <details open><summary>Is it really free?</summary><p>Yes. The studio and 720p export are free for everyone. The steps above open HD export, the Claude Code kit and the prompts.</p></details>
+      <details><summary>Do I need Claude Pro?</summary><p>No. The prompt works on any Claude plan, best results come from Claude Opus 5.6. You copy and paste, so the studio never touches your account.</p></details>
+      <details><summary>Does it replace Blender?</summary><p>For product promos, logo stings, 3D titles and short social clips, yes. For modelling, rigging, simulations and film-grade renders, Blender is still the tool, and you can bring its GLB models into the studio.</p></details>
+      <details><summary>Does anything leave my computer?</summary><p>No. Scenes, images and models stay in your browser, and the MP4 is rendered on your own machine.</p></details>
+      <details><summary>Can I use the videos commercially?</summary><p>Yes, what you make is yours. Fonts are open source and every sound is synthesized in the studio, so nothing is licensed from anyone.</p></details>
+      <details><summary>Which browsers work?</summary><p>Chrome, Edge and Safari on a laptop or desktop. Export uses the browser's built-in video encoder.</p></details>
     </div>
   </section>
 </main>

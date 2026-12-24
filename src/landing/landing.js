@@ -5,11 +5,29 @@ import '@fontsource/jetbrains-mono/500.css';
 import '../style/landing.css';
 import { config, isUnlocked, setUnlocked, isOpen, postId } from '../shared.js';
 import { PRO_PROMPTS } from './prompts.js';
+import { TEMPLATES } from '../engine/templates.js';
 
 const $ = (s) => document.querySelector(s);
 const ST = 'os_wiz_v1';
 let st = (() => { try { return JSON.parse(localStorage.getItem(ST)) || {}; } catch { return {}; } })();
 const keep = () => { try { localStorage.setItem(ST, JSON.stringify(st)); } catch {} };
+
+// Prompt bar: the idea travels to the studio's Claude box.
+$('#ask').onsubmit = (e) => {
+  e.preventDefault();
+  const v = $('#askIn').value.trim();
+  location.href = '/studio/' + (v ? `?idea=${encodeURIComponent(v)}` : '');
+};
+
+// Template ribbon.
+const rib = $('#ribbon');
+for (const tp of TEMPLATES) {
+  const a = document.createElement('a');
+  a.className = 'tcard'; a.href = `/studio/?t=${tp.id}`;
+  a.innerHTML = `<img alt="" loading="lazy" src="/art/t_${tp.id}.jpg"><div><b></b><small></small></div>`;
+  a.querySelector('b').textContent = tp.name; a.querySelector('small').textContent = tp.hint;
+  rib.appendChild(a);
+}
 
 (async () => {
   const c = await config();
@@ -18,16 +36,23 @@ const keep = () => { try { localStorage.setItem(ST, JSON.stringify(st)); } catch
   $('#kitLink').href = c.pack || '#';
 
   const target = postId(c.post);
-  const steps = [1, ...(target ? [2] : []), ...(c.handle ? [3] : []), 4];
+  const steps = [1, ...(target ? [2] : []), ...(c.handle ? [3] : [])];
+  if (!target) $('[data-tile="2"]').remove();
+  if (!c.handle) $('[data-tile="3"]').remove();
+  $('#stepCount').textContent = ['one', 'two', 'three'][steps.length - 1] + (steps.length > 1 ? ' quick steps' : ' quick step');
+  document.querySelectorAll('.tile:not(.lockt)').forEach((t, i) => (t.querySelector('.num').textContent = i + 1));
   if (target) $('#postLink').href = c.post;
-  if (c.handle) $('#followLink').href = `https://x.com/intent/follow?screen_name=${encodeURIComponent(c.handle)}`, ($('#followLink').textContent = `Follow @${c.handle}`);
+  if (c.handle) {
+    $('#followLink').href = `https://x.com/intent/follow?screen_name=${encodeURIComponent(c.handle)}`;
+    $('#followLink').textContent = `Follow @${c.handle}`;
+  }
 
   // Real deadline from config.json: after it, new visitors can no longer unlock.
   const open = isOpen(c);
-  if (c.deadline && open) {
-    const end = Date.parse(c.deadline), box = $('#deadline');
-    box.hidden = false;
-    $('#dlText').textContent = `Free kit open until ${new Date(end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  if (c.deadline && open && !isUnlocked()) {
+    const end = Date.parse(c.deadline);
+    $('#deadline').hidden = false;
+    $('#dlText').textContent = `Free until ${new Date(end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
     const tick = () => {
       const s = Math.max(0, Math.floor((end - Date.now()) / 1000)), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
       $('#dlClock').textContent = d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m ${s % 60}s`;
@@ -36,57 +61,70 @@ const keep = () => { try { localStorage.setItem(ST, JSON.stringify(st)); } catch
     tick(); setInterval(tick, 1000);
   }
 
-  const show = (name) => {
-    document.querySelectorAll('.step').forEach((n) => (n.hidden = n.dataset.step !== String(name)));
-    const i = steps.indexOf(name), real = steps.length - 1;
-    const done = name === 4 ? real : Math.max(0, i);
-    $('#stepNo').textContent = name === 4 ? 'All done' : `Step ${i + 1} of ${real}`;
-    $('#doneNo').textContent = `${done} of ${real} done`;
-    document.querySelectorAll('.bars i').forEach((b, k) => { b.hidden = k >= real; b.classList.toggle('on', k < done); b.classList.toggle('cur', k === done && name !== 4); });
+  const show = (cur) => {
+    const ci = cur === 'done' ? steps.length : steps.indexOf(cur);
+    document.querySelectorAll('.tile:not(.lockt)').forEach((t) => {
+      const i = steps.indexOf(+t.dataset.tile);
+      t.classList.toggle('done', i < ci); t.classList.toggle('cur', i === ci); t.classList.toggle('next', i > ci);
+      t.querySelectorAll('button, input, a.btn').forEach((x) => (x.tabIndex = i === ci ? 0 : -1));
+    });
+    const done = cur === 'done';
+    $('.lockt').classList.toggle('opened', done);
+    $('#got').hidden = !done;
+    $('#lockTitle').textContent = done ? 'Kit open' : 'Kit locked';
+    $('#lockSub').textContent = done ? 'Saved on this device' : 'Finish the steps to open it';
   };
-  const next = (from) => { const n = steps[steps.indexOf(from) + 1]; if (n === 4) finish(); else show(n); };
-  const finish = () => { setUnlocked(); st.done = 1; keep(); show(4); paintLocks(); paintPrompts(); };
+  const next = (from) => {
+    const n = steps[steps.indexOf(from) + 1];
+    if (n === undefined) finish(); else { st.step = n; keep(); show(n); }
+  };
+  const finish = () => { setUnlocked(); st.done = 1; keep(); show('done'); paintKit(); paintPrompts(); };
 
-  if (isUnlocked()) show(4);
-  else if (!open) show('closed');
-  else show(st.step && st.step !== 4 && steps.includes(st.step) ? st.step : 1);
+  if (isUnlocked()) show('done');
+  else if (!open) { $('#track').classList.add('shut'); $('#closed').hidden = false; show(steps[0]); }
+  else show(st.step && steps.includes(st.step) ? st.step : steps[0]);
 
-  document.querySelectorAll('#picks button').forEach((b) => (b.onclick = () => {
-    document.querySelectorAll('#picks button').forEach((x) => x.classList.toggle('on', x === b));
-    st.pick = b.dataset.pick; keep(); paintPrompts();
-  }));
-  if (st.pick) document.querySelector(`#picks [data-pick="${st.pick}"]`)?.click();
-  $('#go1').onclick = () => { st.step = steps[1]; keep(); next(1); };
+  const picks = document.querySelectorAll('#picks button');
+  const setPick = (p) => picks.forEach((x) => x.classList.toggle('on', x.dataset.pick === p));
+  picks.forEach((b) => (b.onclick = () => { st.pick = b.dataset.pick; keep(); setPick(st.pick); paintPrompts(); }));
+  if (st.pick) setPick(st.pick);
+  $('#go1').onclick = () => next(1);
 
   const SAY = {
-    other: "That's a different post. Open the post above, tap Share and Copy link",
-    profile: "That's a profile. Open the post above, tap Share and Copy link",
-    short: "That's a short link. Open the post above, tap Share and Copy link",
+    other: "That's a different post. Open the post, tap Share and Copy link",
+    profile: "That's a profile. Open the post, tap Share and Copy link",
+    short: "That's a short link. Open the post, tap Share and Copy link",
     nolink: 'Paste the post link, like x.com/name/status/…',
   };
-  $('#go2').onclick = () => {
-    const v = $('#postIn').value.trim(), err = $('#postErr');
-    let why = null;
-    if (!v) why = 'nolink';
-    else if (/t\.co\//i.test(v)) why = 'short';
-    else if (!postId(v)) why = /(x|twitter)\.com\/\w+\/?$/i.test(v) ? 'profile' : 'nolink';
-    else if (postId(v) !== target) why = 'other';
-    err.hidden = !why; err.textContent = why ? SAY[why] : '';
-    if (!why) { st.step = steps[steps.indexOf(2) + 1]; keep(); next(2); }
-  };
-  $('#postIn').onkeydown = (e) => e.key === 'Enter' && $('#go2').click();
-  $('#followLink').onclick = () => { st.followed = 1; keep(); };
-  $('#go3').onclick = () => next(3);
-  $('#skip3').onclick = () => next(3);
+  if (target) {
+    $('#go2').onclick = () => {
+      const v = $('#postIn').value.trim(), err = $('#postErr');
+      let why = null;
+      if (!v) why = 'nolink';
+      else if (/t\.co\//i.test(v)) why = 'short';
+      else if (!postId(v)) why = /(x|twitter)\.com\/\w+\/?$/i.test(v) ? 'profile' : 'nolink';
+      else if (postId(v) !== target) why = 'other';
+      err.hidden = !why; err.textContent = why ? SAY[why] : '';
+      if (!why) next(2);
+    };
+    $('#postIn').onkeydown = (e) => e.key === 'Enter' && $('#go2').click();
+  }
+  if (c.handle) {
+    $('#followLink').onclick = () => { st.followed = 1; keep(); };
+    $('#go3').onclick = () => next(3);
+    $('#skip3').onclick = () => next(3);
+  }
 
-  paintLocks();
+  paintKit();
   paintPrompts();
 })();
 
-function paintLocks() {
+function paintKit() {
   const ok = isUnlocked();
-  document.querySelectorAll('[data-lockb]').forEach((n) => { n.textContent = ok ? 'Open' : 'Locked'; n.classList.toggle('open', ok); });
-  if (ok) { document.querySelector('.k1').href = '/studio/'; document.querySelector('.k2').href = $('#kitLink').href; document.querySelector('.k2').setAttribute('download', ''); }
+  $('#kitBox').classList.toggle('open', ok);
+  $('#kitState').textContent = ok ? 'Open' : 'Locked';
+  const cta = $('#kitCta');
+  if (ok) { cta.textContent = 'Download the kit'; cta.href = $('#kitLink').href; cta.setAttribute('download', ''); }
 }
 
 function paintPrompts() {
@@ -102,42 +140,42 @@ function paintPrompts() {
     if (ok) {
       const b = document.createElement('button'); b.className = 'btn sm dark'; b.textContent = 'Copy';
       b.onclick = () => navigator.clipboard.writeText(p.text).then(() => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1400); });
-      const a = document.createElement('a'); a.className = 'btn sm'; a.href = '/studio/'; a.textContent = 'Open studio';
+      const a = document.createElement('a'); a.className = 'btn sm'; a.href = `/studio/?idea=${encodeURIComponent(p.text)}`; a.textContent = 'Use in studio';
       foot.append(b, a);
     } else { const a = document.createElement('a'); a.className = 'btn sm'; a.href = '#unlock'; a.textContent = 'Locked · unlock'; foot.append(a); }
     box.appendChild(el);
   }
 }
 
-// Live demo: load the real engine only when the section scrolls into view.
-const demo = $('#demoCv');
-new IntersectionObserver(async (entries, obs) => {
-  if (!entries.some((e) => e.isIntersecting)) return;
-  obs.disconnect();
-  const [{ Engine }, { normalize }, { TEMPLATES }] = await Promise.all([import('../engine/engine.js'), import('../engine/schema.js'), import('../engine/templates.js')]);
-  const card = demo.parentElement;
-  const eng = new Engine(demo, { width: 1280, height: 720, pixelRatio: Math.min(2, devicePixelRatio || 1) });
-  let cur = 0, t0 = performance.now(), visible = true, scene;
-  const size = () => { const r = card.getBoundingClientRect(); eng.setSize(Math.round(r.width), Math.round(r.height)); };
-  new ResizeObserver(size).observe(card);
-  const tabs = $('#demoTabs');
+// Hero: the real engine plays the templates behind the prompt bar.
+(async () => {
+  const cv = $('#heroCv'), stage = cv.parentElement;
+  const [{ Engine }, { normalize }] = await Promise.all([import('../engine/engine.js'), import('../engine/schema.js')]);
+  const eng = new Engine(cv, { width: 1280, height: 720, pixelRatio: Math.min(1.5, devicePixelRatio || 1) });
+  let cur = 0, t0 = performance.now(), visible = true, scene, loading = false;
+  const size = () => {
+    const r = stage.getBoundingClientRect(), wide = r.width > 900;
+    eng.shift = wide ? [0.24, 0] : [0, 0.22];
+    eng.setSize(Math.max(64, Math.round(r.width)), Math.max(64, Math.round(r.height)));
+  };
+  new ResizeObserver(size).observe(stage);
+  const tabs = $('#heroTabs');
   const use = async (i) => {
+    if (loading) return; loading = true;
     cur = i;
-    const tp = TEMPLATES[i], s = normalize(structuredClone(tp.scene)).scene;
-    s.aspect = '16:9';
-    scene = s; await eng.load(s); size(); t0 = performance.now();
+    const s = normalize(structuredClone(TEMPLATES[i].scene)).scene;
+    scene = s; await eng.load(s); size(); t0 = performance.now(); loading = false;
     tabs.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i));
-    $('#demoOpen').href = `/studio/?t=${tp.id}`;
   };
   TEMPLATES.forEach((tp, i) => { const b = document.createElement('button'); b.textContent = tp.name; b.onclick = () => use(i); tabs.appendChild(b); });
-  new IntersectionObserver((e) => (visible = e[0].isIntersecting)).observe(card);
+  new IntersectionObserver((e) => (visible = e[0].isIntersecting)).observe(stage);
   await use(0);
   const loop = () => {
     requestAnimationFrame(loop);
-    if (!visible || !scene) return;
+    if (!visible || !scene || loading) return;
     const t = (performance.now() - t0) / 1000;
-    if (t > scene.duration + 0.8) { use((cur + 1) % TEMPLATES.length); return; }
+    if (t > scene.duration + 1) { use((cur + 1) % TEMPLATES.length); return; }
     eng.render(Math.min(t, scene.duration));
   };
   loop();
-}, { rootMargin: '200px' }).observe(demo);
+})();

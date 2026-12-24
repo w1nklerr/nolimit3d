@@ -442,5 +442,6 @@ addEventListener('keydown', (e) => {
   syncHD();
   await setScene(raw || structuredClone(TEMPLATES[0].scene), { quiet: true });
   if (q.has('play')) startPlay();
+  if (q.get('idea')) { $('#idea').value = q.get('idea').slice(0, 1200); showTab('claude'); toast('Your idea is in, now press “Copy prompt for Claude”', 4000); history.replaceState(null, '', location.pathname); }
   window.__studio = { eng, get scene() { return scene; }, setScene, exportMP4, uploads, seek: (x) => { t = x; dirty = true; } };
 })();

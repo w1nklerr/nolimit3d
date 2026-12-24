@@ -159,6 +159,9 @@ export class Engine {
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
+    // Optional framing shift (fractions of the view), used to move the subject away from overlaid text.
+    const [sx, sy] = this.shift || [0, 0];
+    if (sx || sy) this.camera.setViewOffset(w, h, -w * sx, -h * sy, w, h); else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
 

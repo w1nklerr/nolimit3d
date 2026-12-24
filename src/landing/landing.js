@@ -13,7 +13,7 @@ const keep = () => { try { localStorage.setItem(ST, JSON.stringify(st)); } catch
 
 (async () => {
   const c = await config();
-  document.querySelectorAll('[data-brand]').forEach((n) => (n.textContent = c.brand || 'Orbit Studio'));
+  document.querySelectorAll('[data-brand]').forEach((n) => (n.textContent = c.brand || 'nolimit3D'));
   if (c.handle) $('#byline').textContent = ` by @${c.handle}`;
   $('#kitLink').href = c.pack || '#';
 

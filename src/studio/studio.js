@@ -27,7 +27,7 @@ gizmo.setSize(0.8);
 const gizmoHelper = gizmo.getHelper();
 eng.scene.add(gizmoHelper);
 
-config().then((c) => document.querySelectorAll('[data-brand]').forEach((n) => (n.textContent = c.brand || 'Orbit Studio')));
+config().then((c) => document.querySelectorAll('[data-brand]').forEach((n) => (n.textContent = c.brand || 'nolimit3D')));
 
 // ---------- scene state ----------
 function toast(text, ms = 2200) {

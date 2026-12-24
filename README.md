@@ -1,4 +1,4 @@
-# Orbit Studio
+# nolimit3D (nolimit3d)
 
 A 3D video studio in the browser. Describe a scene, paste the prompt into claude.ai, paste Claude's reply
 back, tweak it on the timeline and export an MP4 (H.264 + AAC) rendered on the visitor's own computer.
@@ -6,7 +6,7 @@ back, tweak it on the timeline and export an MP4 (H.264 + AAC) rendered on the v
 - `/` landing page with the three-step unlock (post link, follow with Skip) and a real deadline
 - `/studio/` the studio: templates, timeline, gizmo editing, files (images, GLB), export
 - `public/config.json` brand, X handle, post link, deadline and kit path, read at runtime
-- `public/kit/orbit-studio-kit.zip` the Claude Code studio kit, built by `python3 kit/build_kit.py <VideoLab path>`
+- `public/kit/nolimit3d-kit.zip` the Claude Code studio kit, built by `python3 kit/build_kit.py <VideoLab path>`
 
 ## Develop
 ```bash

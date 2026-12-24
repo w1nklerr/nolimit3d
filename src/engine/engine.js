@@ -136,16 +136,22 @@ function canTexture(color, text, ink, sub) {
 }
 
 function screenTexture(color) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
-  const g = c.getContext('2d'), base = new THREE.Color(color), deep = base.clone().multiplyScalar(0.25), lite = base.clone().lerp(new THREE.Color('#ffffff'), 0.35);
-  const gr = g.createLinearGradient(0, 0, 512, 1024);
-  gr.addColorStop(0, '#' + lite.getHexString()); gr.addColorStop(0.55, '#' + base.getHexString()); gr.addColorStop(1, '#' + deep.getHexString());
-  g.fillStyle = gr; g.fillRect(0, 0, 512, 1024);
-  const rg = g.createRadialGradient(380, 760, 0, 380, 760, 420); rg.addColorStop(0, 'rgba(255,255,255,.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = rg; g.fillRect(0, 0, 512, 1024);
-  g.fillStyle = 'rgba(255,255,255,.92)'; g.textAlign = 'center';
-  g.font = '700 150px "Space Grotesk", sans-serif'; g.fillText('9:41', 256, 300);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  // A lock screen: dark wallpaper with soft colour light, built from the given colour and its neighbours.
+  const W = 600, H = 1300, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), base = new THREE.Color(color), hsl = {};
+  base.getHSL(hsl);
+  const tone = (dh, s, l) => '#' + new THREE.Color().setHSL((hsl.h + dh + 1) % 1, s, l).getHexString();
+  g.fillStyle = tone(0, Math.min(0.5, hsl.s), 0.06); g.fillRect(0, 0, W, H);
+  const blob = (x, y, r, col, a) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, col + Math.round(a * 255).toString(16).padStart(2, '0')); rg.addColorStop(1, col + '00'); g.fillStyle = rg; g.fillRect(0, 0, W, H); };
+  blob(W * 0.15, H * 0.78, W * 0.95, tone(0, 0.85, 0.5), 0.95);
+  blob(W * 0.95, H * 0.55, W * 0.8, tone(0.09, 0.8, 0.55), 0.75);
+  blob(W * 0.5, H * 1.05, W * 0.7, tone(-0.08, 0.9, 0.62), 0.7);
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.textAlign = 'center';
+  g.font = '600 190px "Space Grotesk", sans-serif'; g.fillText('9:41', W / 2, H * 0.27);
+  g.fillStyle = 'rgba(255,255,255,.35)';
+  const pill = (x, y, w, h) => { g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); };
+  pill(W * 0.36, H * 0.975, W * 0.28, 10);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
 
@@ -156,15 +162,17 @@ export class Engine {
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.9;
+    // Neutral tone mapping keeps product colours true, unlike ACES which shifts hues.
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 0.95;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(35, width / height, 0.05, 400);
     const pm = new THREE.PMREMGenerator(this.renderer);
     this.envMap = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     pm.dispose();
     this.scene.environment = this.envMap;
-    this.composer = new EffectComposer(this.renderer);
+    // Multisampled HDR target, so edges stay smooth through the post-processing chain.
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: 4 }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.35, 0.45, 1.5);
     this.composer.addPass(this.bloom);
@@ -229,9 +237,9 @@ export class Engine {
     const key = new THREE.DirectionalLight(L.key, 1.8 * I);
     key.position.set(-3.5, 6, 4);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 30 });
-    key.shadow.bias = -0.0004; key.shadow.radius = 4;
+    key.shadow.mapSize.set(4096, 4096);
+    Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.5, far: 30 });
+    key.shadow.bias = -0.0002; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
     g.add(key);
     const rim = new THREE.DirectionalLight(L.rim, 1.8 * I); rim.position.set(3, 2.5, -5); g.add(rim);
     let env = 0.6;
@@ -259,7 +267,8 @@ export class Engine {
       const m = material('matte', F.color === '#ff3d8b' ? '#1a1a1f' : F.color);
       const p = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.7, 0.3, 96), m);
       p.position.y = y - 0.15; p.castShadow = false; p.receiveShadow = true;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.012, 8, 160), material('emissive', F.color === '#ff3d8b' ? '#ff3d8b' : '#ffffff'));
+      const rm = material('emissive', F.color === '#ff3d8b' ? '#ff3d8b' : '#ffffff'); rm.emissiveIntensity = F.color === '#ff3d8b' ? 3 : 1.1;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.008, 8, 160), rm);
       ring.rotation.x = Math.PI / 2; ring.position.y = y + 0.002;
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: new THREE.Color(bgc).multiplyScalar(0.7), roughness: 1, envMapIntensity: 0.2 }));
       ground.rotation.x = -Math.PI / 2; ground.position.y = y - 0.3; ground.receiveShadow = true;
@@ -360,7 +369,7 @@ export class Engine {
     const tint = new THREE.Color(o.color);
     // Polished metal frame, a satin glass back in the same colour, black glass on the front.
     const frame = new THREE.MeshStandardMaterial({ color: tint.clone().lerp(new THREE.Color('#ffffff'), 0.25), roughness: 0.18, metalness: 1 }); item.mats.push(frame);
-    const back = new THREE.MeshPhysicalMaterial({ color: tint, roughness: 0.42, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.35 }); item.mats.push(back);
+    const back = new THREE.MeshPhysicalMaterial({ color: tint.clone().multiplyScalar(0.82), roughness: 0.55, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.45 }); item.mats.push(back);
     const glass = new THREE.MeshPhysicalMaterial({ color: '#030304', roughness: 0.04, clearcoat: 1 }); item.mats.push(glass);
     const rrect = (W, H, r) => { const sh = new THREE.Shape(); sh.moveTo(-W / 2 + r, -H / 2); sh.lineTo(W / 2 - r, -H / 2); sh.quadraticCurveTo(W / 2, -H / 2, W / 2, -H / 2 + r); sh.lineTo(W / 2, H / 2 - r); sh.quadraticCurveTo(W / 2, H / 2, W / 2 - r, H / 2); sh.lineTo(-W / 2 + r, H / 2); sh.quadraticCurveTo(-W / 2, H / 2, -W / 2, H / 2 - r); sh.lineTo(-W / 2, -H / 2 + r); sh.quadraticCurveTo(-W / 2, -H / 2, -W / 2 + r, -H / 2); return sh; };
     const bv = d * 0.42;

@@ -10,7 +10,7 @@ export const ASPECTS = {
 
 export const MATERIALS = ['glossy', 'matte', 'plastic', 'metal', 'chrome', 'glass', 'emissive'];
 export const TYPES = ['text', 'box', 'sphere', 'torus', 'knot', 'cylinder', 'cone', 'capsule', 'ring', 'coin',
-  'phone', 'card', 'image', 'glb', 'particles'];
+  'can', 'phone', 'card', 'image', 'glb', 'particles'];
 export const EASES = ['linear', 'in', 'out', 'inOut', 'out3', 'back', 'elastic', 'bounce'];
 export const SFX = ['whoosh', 'impact', 'click', 'pop', 'rise', 'shimmer', 'bass', 'tick'];
 export const FLOORS = ['grid', 'podium', 'glossy', 'shadow', 'none'];
@@ -142,7 +142,8 @@ export function normalize(raw) {
       case 'cylinder': case 'cone': m.radius = num(o.radius, 0.5, 0.01, 50); m.height = num(o.height, 1, 0.01, 50); break;
       case 'capsule': m.radius = num(o.radius, 0.3, 0.01, 50); m.length = num(o.length, 0.8, 0, 50); break;
       case 'coin': m.radius = num(o.radius, 0.5, 0.01, 50); m.label = str(o.label, '', 3); break;
-      case 'phone': m.screen = str(o.screen, '#ff3d8b', 300); m.height = num(o.height, 1.6, 0.1, 20); break;
+      case 'can': m.radius = num(o.radius, 0.33, 0.02, 20); m.height = num(o.height, 1.25, 0.05, 50); m.label = str(o.label, '', 16); m.labelColor = str(o.labelColor, '#ffffff', 30); m.sub = str(o.sub, '', 24); break;
+      case 'phone': m.screen = str(o.screen, '#ff3d8b', 300); m.back = str(o.back, '', 300); m.height = num(o.height, 1.6, 0.1, 20); break;
       case 'card': m.size = Array.isArray(o.size) && o.size.length === 2 ? [num(o.size[0], 1.6, .05, 50), num(o.size[1], 1, .05, 50)] : [1.6, 1];
         m.image = str(o.image, '', 300); m.label = str(o.label, '', 40); break;
       case 'image': m.src = str(o.src, '', 300); m.width = num(o.width, 2, 0.05, 50); break;

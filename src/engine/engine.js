@@ -111,6 +111,30 @@ function labelTexture(text, color, bg, w = 512, h = 512, font = '700 220px "Spac
   return t;
 }
 
+function canTexture(color, text, ink, sub) {
+  const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), base = new THREE.Color(color), deep = base.clone().multiplyScalar(0.45), lite = base.clone().lerp(new THREE.Color('#ffffff'), 0.12);
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, '#' + deep.getHexString()); gr.addColorStop(0.3, '#' + base.getHexString()); gr.addColorStop(0.7, '#' + lite.getHexString()); gr.addColorStop(1, '#' + deep.getHexString());
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, H * 0.83, W, 10); g.fillRect(0, H * 0.86, W, 4);
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, H * 0.12, W, 6);
+  if (text) {
+    // The front of the can is u = 0, so the word is drawn across the seam at both edges.
+    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 330; g.font = `700 ${size}px "Space Grotesk", sans-serif`;
+    while (g.measureText(text).width > W * 0.42 && size > 60) { size -= 10; g.font = `700 ${size}px "Space Grotesk", sans-serif`; }
+    for (const x of [0, W]) g.fillText(text, x, H * 0.47);
+    if (sub) {
+      g.font = '500 54px "JetBrains Mono", monospace'; g.globalAlpha = 0.75;
+      for (const x of [0, W]) g.fillText(sub, x, H * 0.47 + size * 0.62);
+      g.globalAlpha = 1;
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+
 function screenTexture(color) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 1024;
   const g = c.getContext('2d'), base = new THREE.Color(color), deep = base.clone().multiplyScalar(0.25), lite = base.clone().lerp(new THREE.Color('#ffffff'), 0.35);
@@ -168,7 +192,7 @@ export class Engine {
   resolve(src) {
     if (!src) return null;
     if (src.startsWith('upload:')) return this.uploads[src.slice(7)] || null;
-    if (/^(https?:|data:|blob:)/.test(src)) return src;
+    if (/^(https?:|data:|blob:|\/)/.test(src)) return src;
     return null;
   }
 
@@ -272,6 +296,21 @@ export class Engine {
         if (o.label) { face = material(o.material, o.color); face.map = labelTexture(o.label, '#00000099', '#' + new THREE.Color(o.color).getHexString()); face.map.center.set(0.5, 0.5); face.map.rotation = -Math.PI / 2; item.mats.push(face); }
         const m = add(g, [side, face, face]); m.rotation.x = Math.PI / 2; break;
       }
+      case 'can': {
+        const r = o.radius, h = o.height, body = h * 0.8, y0 = -h / 2, yb = y0 + h * 0.08;
+        const metal = new THREE.MeshStandardMaterial({ color: '#a9acb5', roughness: 0.32, metalness: 1 }); item.mats.push(metal);
+        const skin = new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: canTexture(o.color, o.label, o.labelColor, o.sub), roughness: 0.34, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.2 }); item.mats.push(skin);
+        add(new THREE.CylinderGeometry(r, r, body, 128, 1, true), skin).position.y = yb + body / 2;
+        // Bottom dome and the tapered neck with its lid, turned from profiles.
+        const bot = [[0.001, y0 + h * 0.02], [r * 0.7, y0], [r * 0.92, y0 + h * 0.015], [r, yb]].map(([x, y]) => new THREE.Vector2(x, y));
+        add(new THREE.LatheGeometry(bot, 128), metal);
+        const yt = yb + body;
+        const top = [[r, yt], [r * 0.98, yt + h * 0.03], [r * 0.84, yt + h * 0.085], [r * 0.85, yt + h * 0.1], [r * 0.82, yt + h * 0.1], [r * 0.8, yt + h * 0.085], [0.001, yt + h * 0.075]].map(([x, y]) => new THREE.Vector2(x, y));
+        add(new THREE.LatheGeometry(top, 128), metal);
+        const tab = add(new RoundedBoxGeometry(r * 0.55, r * 0.02, r * 0.3, 2, r * 0.008), metal);
+        tab.position.set(0, yt + h * 0.08, r * 0.12);
+        break;
+      }
       case 'phone': this.buildPhone(o, motion, item); break;
       case 'card': {
         const [w, h] = o.size;
@@ -316,33 +355,64 @@ export class Engine {
   }
 
   buildPhone(o, parent, item) {
-    const h = o.height, w = h * 0.48, d = h * 0.055;
-    const body = material(o.material === 'glossy' ? 'metal' : o.material, o.color); item.mats.push(body);
-    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 6, w * 0.16), body); m.castShadow = o.shadow; parent.add(m);
-    const glass = new THREE.MeshPhysicalMaterial({ color: '#050507', roughness: 0.05, clearcoat: 1 }); item.mats.push(glass);
-    const front = new THREE.Mesh(new RoundedBoxGeometry(w * 0.955, h * 0.975, d * 0.2, 5, w * 0.14), glass); front.position.z = d * 0.42; parent.add(front);
-    const sm = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }); item.mats.push(sm);
+    const h = o.height, w = h * 0.485, d = h * 0.05, R = w * 0.17;
+    const add = (geo, m, x = 0, y = 0, z = 0) => { const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); mesh.castShadow = o.shadow; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
+    const tint = new THREE.Color(o.color);
+    // Polished metal frame, a satin glass back in the same colour, black glass on the front.
+    const frame = new THREE.MeshStandardMaterial({ color: tint.clone().lerp(new THREE.Color('#ffffff'), 0.25), roughness: 0.18, metalness: 1 }); item.mats.push(frame);
+    const back = new THREE.MeshPhysicalMaterial({ color: tint, roughness: 0.42, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.35 }); item.mats.push(back);
+    const glass = new THREE.MeshPhysicalMaterial({ color: '#030304', roughness: 0.04, clearcoat: 1 }); item.mats.push(glass);
+    const rrect = (W, H, r) => { const sh = new THREE.Shape(); sh.moveTo(-W / 2 + r, -H / 2); sh.lineTo(W / 2 - r, -H / 2); sh.quadraticCurveTo(W / 2, -H / 2, W / 2, -H / 2 + r); sh.lineTo(W / 2, H / 2 - r); sh.quadraticCurveTo(W / 2, H / 2, W / 2 - r, H / 2); sh.lineTo(-W / 2 + r, H / 2); sh.quadraticCurveTo(-W / 2, H / 2, -W / 2, H / 2 - r); sh.lineTo(-W / 2, -H / 2 + r); sh.quadraticCurveTo(-W / 2, -H / 2, -W / 2 + r, -H / 2); return sh; };
+    const bv = d * 0.42;
+    const fg = new THREE.ExtrudeGeometry(rrect(w - 2 * bv, h - 2 * bv, R - bv), { depth: d - 2 * bv, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 8, curveSegments: 24 });
+    fg.translate(0, 0, -(d - 2 * bv) / 2);
+    add(fg, frame);
+    const pane = (z, m, flip) => { const g = new THREE.ShapeGeometry(rrect(w - d * 0.55, h - d * 0.55, R - d * 0.27), 24); const mesh = add(g, m, 0, 0, z); if (flip) mesh.rotation.y = Math.PI; mesh.castShadow = false; mesh.receiveShadow = false; if (flip) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; } return mesh; };
+    pane(d / 2 + d * 0.01, glass, false);
+    pane(-d / 2 - d * 0.01, back, true);
+    // Side buttons.
+    [[w / 2, 0.12, 0.13], [-w / 2, 0.2, 0.07], [-w / 2, 0.08, 0.1], [-w / 2, -0.05, 0.1]].forEach(([x, y, len]) => {
+      const bt = add(new THREE.CapsuleGeometry(d * 0.14, h * len - d * 0.28, 4, 12), frame, x * 1.005, h * y, 0);
+    });
+    // Screen.
+    const sm = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); item.mats.push(sm);
     const url = this.resolve(o.screen);
     if (url) this.texture(url).then((t) => { sm.map = t; sm.needsUpdate = true; });
-    else { sm.map = screenTexture(/^#/.test(o.screen) ? o.screen : '#ff3d8b'); }
-    const shape = new THREE.Shape(), sw = w * 0.9, sh = h * 0.95, r = w * 0.12;
+    else sm.map = screenTexture(/^#/.test(o.screen) ? o.screen : '#ff3d8b');
+    const sw = w * 0.905, sh = h * 0.953, r = R * 0.82, shape = new THREE.Shape();
     shape.moveTo(-sw / 2 + r, -sh / 2); shape.lineTo(sw / 2 - r, -sh / 2); shape.quadraticCurveTo(sw / 2, -sh / 2, sw / 2, -sh / 2 + r);
     shape.lineTo(sw / 2, sh / 2 - r); shape.quadraticCurveTo(sw / 2, sh / 2, sw / 2 - r, sh / 2); shape.lineTo(-sw / 2 + r, sh / 2);
     shape.quadraticCurveTo(-sw / 2, sh / 2, -sw / 2, sh / 2 - r); shape.lineTo(-sw / 2, -sh / 2 + r); shape.quadraticCurveTo(-sw / 2, -sh / 2, -sw / 2 + r, -sh / 2);
-    const sg = new THREE.ShapeGeometry(shape, 12);
-    const uv = sg.attributes.uv, p = sg.attributes.position;
+    const sg = new THREE.ShapeGeometry(shape, 16), uv = sg.attributes.uv, p = sg.attributes.position;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / sw + 0.5, p.getY(i) / sh + 0.5);
-    const screen = new THREE.Mesh(sg, sm); screen.position.z = d * 0.53; parent.add(screen);
-    const island = new THREE.Mesh(new THREE.CapsuleGeometry(w * 0.05, w * 0.16, 6, 16), new THREE.MeshBasicMaterial({ color: '#000000' }));
-    island.rotation.z = Math.PI / 2; island.position.set(0, sh / 2 - w * 0.1, d * 0.54); parent.add(island);
-    const bump = new THREE.Mesh(new RoundedBoxGeometry(w * 0.42, w * 0.42, d * 0.3, 4, w * 0.08), body);
-    bump.position.set(-w * 0.22, h / 2 - w * 0.28, -d * 0.6); parent.add(bump);
-    const lensM = material('chrome', '#111114'); item.mats.push(lensM);
-    [[-0.1, 0.1], [0.1, -0.1], [-0.1, -0.1]].forEach(([x, y]) => {
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.075, w * 0.075, d * 0.25, 32), lensM);
-      l.rotation.x = Math.PI / 2; l.position.set(-w * 0.22 + x * w, h / 2 - w * 0.28 + y * w, -d * 0.8); parent.add(l);
+    add(sg, sm, 0, 0, d * 0.535).castShadow = false;
+    const pill = add(new THREE.CapsuleGeometry(w * 0.042, w * 0.17, 6, 16), new THREE.MeshBasicMaterial({ color: '#000000' }), 0, sh / 2 - w * 0.085, d * 0.54);
+    pill.rotation.z = Math.PI / 2; pill.castShadow = false;
+    // Camera block: a raised plate with three lenses and a flash.
+    const zb = -d / 2, cw = w * 0.5, cx = -w / 2 + w * 0.06 + cw / 2, cy = h / 2 - w * 0.06 - cw / 2;
+    add(new RoundedBoxGeometry(cw, cw, d * 0.35, 6, cw * 0.22), back, cx, cy, zb - d * 0.06);
+    const ringM = new THREE.MeshStandardMaterial({ color: tint.clone().lerp(new THREE.Color('#ffffff'), 0.35), roughness: 0.15, metalness: 1 }); item.mats.push(ringM);
+    const lensM = new THREE.MeshPhysicalMaterial({ color: '#0b0b12', roughness: 0.02, metalness: 0.2, clearcoat: 1, iridescence: 0.6, iridescenceIOR: 1.6 }); item.mats.push(lensM);
+    const eyeM = new THREE.MeshStandardMaterial({ color: '#1b2140', roughness: 0.1, metalness: 0.6 }); item.mats.push(eyeM);
+    const lr = cw * 0.2;
+    [[-0.22, 0.22], [-0.22, -0.22], [0.22, 0]].forEach(([x, y]) => {
+      const X = cx + x * cw, Y = cy + y * cw;
+      const ring = add(new THREE.CylinderGeometry(lr * 1.18, lr * 1.22, d * 0.3, 48), ringM, X, Y, zb - d * 0.33); ring.rotation.x = Math.PI / 2;
+      const lens = add(new THREE.CylinderGeometry(lr, lr, d * 0.32, 48), lensM, X, Y, zb - d * 0.34); lens.rotation.x = Math.PI / 2;
+      const eye = add(new THREE.SphereGeometry(lr * 0.42, 24, 16), eyeM, X, Y, zb - d * 0.44); eye.scale.z = 0.35;
     });
+    const fl = add(new THREE.CylinderGeometry(lr * 0.32, lr * 0.32, d * 0.05, 24), new THREE.MeshStandardMaterial({ color: '#fff7e0', emissive: '#ffe9b0', emissiveIntensity: 0.4, roughness: 0.3 }), cx + 0.22 * cw, cy + 0.33 * cw, zb - d * 0.25);
+    fl.rotation.x = Math.PI / 2;
+    // Optional round badge on the back, e.g. a logo or avatar.
+    const burl = this.resolve(o.back);
+    if (burl) {
+      const bm = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.25, clearcoat: 1, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); item.mats.push(bm);
+      this.texture(burl).then((t) => { bm.map = t; bm.needsUpdate = true; });
+      const disc = add(new THREE.CircleGeometry(w * 0.2, 96), bm, 0, -h * 0.02, -d * 0.56); disc.receiveShadow = false; disc.rotation.y = Math.PI;
+      add(new THREE.TorusGeometry(w * 0.2, w * 0.008, 12, 96), ringM, 0, -h * 0.02, -d * 0.56);
+    }
   }
+
 
   buildText(o, parent, item) {
     const font = FONTS[o.font], res = font.data.resolution, glyphs = font.data.glyphs;

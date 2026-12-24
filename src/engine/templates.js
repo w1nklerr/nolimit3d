@@ -1,7 +1,7 @@
 // Starter scenes. Each is plain scene JSON, the same format Claude writes.
 export const TEMPLATES = [
   {
-    id: 'product', name: 'Product spin', hint: 'Phone on a podium, push-in, title rises',
+    id: 'product', name: 'Product spin', hint: 'Phone turns from its back to the screen, title rises',
     scene: {
       title: 'Product spin', duration: 6, aspect: '16:9', background: '#0b0b0e',
       floor: { type: 'podium', color: '#ff3d8b' }, lights: { preset: 'studio', rim: '#ff3d8b' }, bloom: 0.45, fog: 0.4,
@@ -9,13 +9,13 @@ export const TEMPLATES = [
         { t: 0, pos: [0.6, 1.1, 7.4], target: [0, 0.95, 0] },
         { t: 6, pos: [-0.4, 1.25, 5.2], target: [0, 1.0, 0], ease: 'inOut' }] },
       objects: [
-        { id: 'phone', type: 'phone', height: 1.7, color: '#2a2a31', material: 'metal', screen: '#ff3d8b', float: 0.4,
-          keys: [{ t: 0, pos: [0, -1.2, 0], rot: [0, -70, 0], opacity: 0 }, { t: 0.9, pos: [0, 1.0, 0], rot: [0, -25, 0], opacity: 1, ease: 'out3' }, { t: 6, rot: [0, 25, 0], ease: 'inOut' }] },
-        { id: 'title', type: 'text', text: 'MEET NOVA', font: 'grotesk', size: 0.32, depth: 0.06, color: '#ffffff',
-          keys: [{ t: 0, pos: [0, 2.25, -0.6] }], intro: { style: 'rise', t: 1.3, stagger: 0.05, dur: 0.6 } },
+        { id: 'phone', type: 'phone', height: 1.75, color: '#ff3d8b', screen: '#ff3d8b', back: '/avatar.jpg', float: 0.4,
+          keys: [{ t: 0, pos: [0, -1.2, 0], rot: [0, 150, 0], opacity: 0 }, { t: 0.9, pos: [0, 1.0, 0], rot: [0, 200, 0], opacity: 1, ease: 'out3' }, { t: 2.6, rot: [0, 200, 0] }, { t: 3.6, rot: [0, 345, 0], ease: 'inOut' }, { t: 6, rot: [0, 385, 0], ease: 'inOut' }] },
+        { id: 'title', type: 'text', text: 'BUILT DIFFERENT', font: 'grotesk', size: 0.32, depth: 0.06, color: '#ffffff',
+          keys: [{ t: 0, pos: [0, 2.4, -0.6] }], intro: { style: 'rise', t: 1.3, stagger: 0.05, dur: 0.6 } },
         { id: 'dust', type: 'particles', count: 500, spread: 7, pointSize: 0.03, color: '#ff8fbf', motion: 'float', speed: 0.4, keys: [{ t: 0, pos: [0, 0, -1], opacity: 0.7 }] },
       ],
-      sounds: [{ t: 0.1, sfx: 'whoosh' }, { t: 0.85, sfx: 'impact', gain: -4 }, { t: 1.3, sfx: 'shimmer', gain: -6 }],
+      sounds: [{ t: 0.1, sfx: 'whoosh' }, { t: 0.85, sfx: 'impact', gain: -4 }, { t: 2.65, sfx: 'whoosh', gain: -6 }, { t: 1.3, sfx: 'shimmer', gain: -6 }],
       music: { style: 'pulse', bpm: 112, gain: -22 },
     },
   },
@@ -61,7 +61,7 @@ export const TEMPLATES = [
       floor: { type: 'shadow' }, lights: { preset: 'soft', rim: '#9a7bff' }, bloom: 0.25, fog: 0.2,
       camera: { fov: 34, keys: [{ t: 0, pos: [0, 2.6, 6.4], target: [0, 0.7, 0] }, { t: 5, pos: [0.5, 2.1, 5.6], target: [0, 0.7, 0] }] },
       objects: [
-        { id: 'card', type: 'card', size: [2.1, 1.32], color: '#ff3d8b', material: 'plastic', label: 'NOVA PAY',
+        { id: 'card', type: 'card', size: [2.1, 1.32], color: '#ff3d8b', material: 'plastic', label: 'FLUX PAY',
           keys: [{ t: 0, pos: [0, 4.5, 0], rot: [-60, 20, -10] }, { t: 1.1, pos: [0, 0.75, 0], rot: [-12, -8, 4], ease: 'bounce' }, { t: 5, rot: [-12, 10, 2] }] },
         { id: 'coin1', type: 'coin', radius: 0.26, color: '#e9c46a', material: 'metal', keys: [{ t: 0, pos: [-1.3, 4, 0.8], rot: [70, 0, 0] }, { t: 1.4, pos: [-1.25, 0.27, 0.7], rot: [90, 0, 30], ease: 'bounce' }] },
         { id: 'coin2', type: 'coin', radius: 0.22, color: '#e9c46a', material: 'metal', keys: [{ t: 0, pos: [1.4, 4.4, 0.5], rot: [40, 0, 0] }, { t: 1.6, pos: [1.3, 0.23, 0.6], rot: [90, 0, -20], ease: 'bounce' }] },
@@ -70,6 +70,25 @@ export const TEMPLATES = [
       ],
       sounds: [{ t: 0.05, sfx: 'whoosh' }, { t: 0.62, sfx: 'click' }, { t: 1.0, sfx: 'click', gain: -6 }, { t: 1.05, sfx: 'tick' }, { t: 1.25, sfx: 'tick' }, { t: 1.6, sfx: 'shimmer', gain: -6 }],
       music: { style: 'ambient', bpm: 90, gain: -22 },
+    },
+  },
+  {
+    id: 'can', name: 'Can drop', hint: 'Drink can rises on a podium, title rises above',
+    scene: {
+      title: 'Can drop', duration: 6, aspect: '16:9', background: '#0b0b0e',
+      floor: { type: 'podium', color: '#ff3d8b' }, lights: { preset: 'studio', rim: '#ff3d8b' }, bloom: 0.45, fog: 0.4,
+      camera: { fov: 32, keys: [
+        { t: 0, pos: [0.6, 1.1, 7.4], target: [0, 0.95, 0] },
+        { t: 6, pos: [-0.4, 1.25, 5.2], target: [0, 1.0, 0], ease: 'inOut' }] },
+      objects: [
+        { id: 'can', type: 'can', radius: 0.44, height: 1.66, color: '#ff3d8b', label: 'VOLT', sub: 'ZERO SUGAR', float: 0.4,
+          keys: [{ t: 0, pos: [0, -1.2, 0], rot: [0, -150, 0], opacity: 0 }, { t: 0.9, pos: [0, 1.1, 0], rot: [0, -30, 0], opacity: 1, ease: 'out3' }, { t: 6, rot: [0, 30, 0], ease: 'inOut' }] },
+        { id: 'title', type: 'text', text: 'FULL VOLTAGE', font: 'grotesk', size: 0.32, depth: 0.06, color: '#ffffff',
+          keys: [{ t: 0, pos: [0, 2.6, -0.6] }], intro: { style: 'rise', t: 1.3, stagger: 0.05, dur: 0.6 } },
+        { id: 'dust', type: 'particles', count: 500, spread: 7, pointSize: 0.03, color: '#ff8fbf', motion: 'float', speed: 0.4, keys: [{ t: 0, pos: [0, 0, -1], opacity: 0.7 }] },
+      ],
+      sounds: [{ t: 0.1, sfx: 'whoosh' }, { t: 0.85, sfx: 'impact', gain: -4 }, { t: 1.3, sfx: 'shimmer', gain: -6 }],
+      music: { style: 'pulse', bpm: 112, gain: -22 },
     },
   },
   {

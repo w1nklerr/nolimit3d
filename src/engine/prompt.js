@@ -34,7 +34,8 @@ TYPE FIELDS
   box: "size": [w,h,d], "radius": corner radius        sphere: "radius"        cylinder, cone: "radius", "height"
   torus, knot, ring: "radius", "tube"                    capsule: "radius", "length"
   coin: "radius", "label": up to 3 characters on its faces
-  phone: "height", "screen": "#rrggbb" or "upload:<file>"          card: "size": [w,h], "label": text, "image": "upload:<file>"
+  can: "radius", "height", "label": brand word up to 16 characters, "sub": small line under it, "labelColor"; "color" is the can's colour
+  phone: "height", "screen": "#rrggbb" or "upload:<file>", "back": "upload:<file>" round logo on the back          card: "size": [w,h], "label": text, "image": "upload:<file>"
   image: "src": "upload:<file>", "width"                   glb: "src": "upload:<file>", "fit": largest side in units
   particles: "count" (1-4000), "spread", "pointSize", "motion": ${MOTIONS.map((x) => `"${x}"`).join(' | ')}, "speed", "start": s (for burst), "seed"
 
